@@ -1,0 +1,60 @@
+manifest: 1
+id: com.yoke.host
+protocol: 1
+streams:
+  - id: host.status
+commands:
+  - id: host.hostname.set
+  - id: host.timezone.set
+  - id: host.ntp.set
+  - id: host.time.set
+  - id: host.reboot
+  - id: host.poweroff
+queries:
+  - id: host.status
+  - id: host.timezones
+  - id: host.permissions
+occurrences:
+  - id: host.shutting-down
+  - id: host.hostname.changed
+  - id: host.clock.set
+capabilities:
+  - name: query.host.status.answer
+    governs:
+      query: host.status
+  - name: query.host.timezones.answer
+    governs:
+      query: host.timezones
+  - name: query.host.permissions.answer
+    governs:
+      query: host.permissions
+  - name: command.host.hostname.set.accept
+    governs:
+      command: host.hostname.set
+  - name: command.host.timezone.set.accept
+    governs:
+      command: host.timezone.set
+  - name: command.host.ntp.set.accept
+    governs:
+      command: host.ntp.set
+  - name: command.host.time.set.accept
+    governs:
+      command: host.time.set
+  - name: command.host.reboot.accept
+    governs:
+      command: host.reboot
+  - name: command.host.poweroff.accept
+    governs:
+      command: host.poweroff
+  - name: stream.host.status.publish
+    governs:
+      stream: host.status
+  - name: event.host.shutting-down.report
+    governs:
+      occurrence: host.shutting-down
+  - name: event.host.hostname.changed.report
+    governs:
+      occurrence: host.hostname.changed
+  - name: event.host.clock.set.report
+    governs:
+      occurrence: host.clock.set

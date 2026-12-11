@@ -1,0 +1,91 @@
+plugins:
+  - id: com.yoke.host
+    unit: host
+    source: https://github.com/yoke-project/yoke-plugin-host
+    tag: v0.1.0
+    commit: a2fb3d8425b61c3023c7feeabe6cd47c43d32b14
+    clean: true
+    arch: x86_64
+    digest: sha256:4e6d85b99eeea6419965565ee294d797b1d7f828b465dfe080107264b058b9a3
+    taken: 2026-12-11T16:35:20Z
+  - id: com.yoke.system-info
+    unit: system-info
+    source: https://github.com/yoke-project/yoke-plugin-system-info
+    tag: v0.2.0
+    commit: 94c189f336b1836a5962c7c6060bce41a54a29eb
+    clean: true
+    arch: x86_64
+    digest: sha256:2227724d0b009d7a34cff3a5c26c55571df7eb84b8d7e7312023770d190a1265
+    taken: 2026-12-11T16:35:51Z
+  - id: com.yoke.hw-monitor
+    unit: hw-monitor
+    source: https://github.com/yoke-project/yoke-plugin-hw-monitor
+    tag: v0.5.0
+    commit: 9622dbb8497b1b1bb180b002cc0a0ef0db0440b6
+    clean: true
+    arch: x86_64
+    digest: sha256:9adc5dd7221ff3f8d269ca9c1028d4062a84f572e773eec49573fba165f161bc
+    taken: 2026-12-11T16:36:15Z
+  - id: com.yoke.sensors
+    unit: sensors
+    source: https://github.com/yoke-project/yoke-plugin-sensors
+    tag: v0.1.0
+    commit: 59eaf271bc0438cbcc1e21fda5b1514a43065ee6
+    clean: true
+    arch: x86_64
+    digest: sha256:1ce77dfc91a1c6a7719040dc2f014f7571e862e228670902134f910df6177efb
+    taken: 2026-12-11T16:36:40Z
+  - id: com.yoke.processes
+    unit: processes
+    source: https://github.com/yoke-project/yoke-plugin-processes
+    tag: v0.1.0
+    commit: 57b3fcc15e7d13953b21293116a5a481e7556151
+    clean: true
+    arch: x86_64
+    digest: sha256:7a1c9c66abe4abb0b79cb964b284394d7b9f8df2f252d6af480838abd16f9b78
+    taken: 2026-12-11T16:37:06Z
+  - id: com.yoke.services
+    unit: services
+    source: https://github.com/yoke-project/yoke-plugin-services
+    tag: v0.3.0
+    commit: 2e998f5369a23372ef7d3ed20ccf33b08ff6ebcb
+    clean: true
+    arch: x86_64
+    digest: sha256:982e92e19f998ea2104988f001b1978e100ee847509c5916eb95c426e478defb
+    taken: 2026-12-11T16:37:44Z
+  - id: com.yoke.logs
+    unit: logs
+    source: https://github.com/yoke-project/yoke-plugin-logs
+    tag: v0.2.0
+    commit: 38019f08f3250206a8c4bdd6ecece8f9143e03fd
+    clean: true
+    arch: x86_64
+    digest: sha256:8877d2a28599c7187396222a74f39af69e961f6197e1937e95180483fd525431
+    taken: 2026-12-11T16:38:11Z
+  - id: com.yoke.storage
+    unit: storage
+    source: https://github.com/yoke-project/yoke-plugin-storage
+    tag: v0.2.0
+    commit: c37f808f8c536ef1e0c1e01a5aead2f6902f048c
+    clean: true
+    arch: x86_64
+    digest: sha256:cb72c1b1df1244f4fbe27380070ee0ba1bd9a39f4ad1f0e2b62e046e649c418a
+    taken: 2026-12-11T16:38:50Z
+  - id: com.yoke.network
+    unit: network
+    source: https://github.com/yoke-project/yoke-plugin-network
+    tag: v0.5.0
+    commit: aaddd5a100ad7a044141984bdf2351c2c558e73c
+    clean: true
+    arch: x86_64
+    digest: sha256:cab7ec84baa6c70e1103eebf284bd77ac1c92eb65919ed9c591a6698cab8c825
+    taken: 2026-12-11T16:39:33Z
+  - id: com.yoke.accounts
+    unit: accounts
+    source: https://github.com/yoke-project/yoke-plugin-accounts
+    tag: v0.2.0
+    commit: 6eb5fcf2ea83b6ac8cc7950fbab2963e7992211a
+    clean: true
+    arch: x86_64
+    digest: sha256:dd6858ab9098fdb90eca63ba9db1ef8d5c974ee7c908d935d42c2799311c1a69
+    taken: 2026-12-11T16:40:12Z

@@ -1,0 +1,5 @@
+# Built from each Plugin's tag by `yoke-compose add plugin`; scripts/plugins.sh builds them again.
+/app/components/
+
+# What the scripts make: the package, and the service form's tree.
+/out/

@@ -1,0 +1,56 @@
+model: 1
+id: dev.bezel-project.bezel
+version: 0.1.0
+arch: x86_64
+core: ">=0.17.0"
+units:
+  host:
+    kind: plugin
+    plugin: com.yoke.host
+    exec: components/plugins/host
+    digest: sha256:4e6d85b99eeea6419965565ee294d797b1d7f828b465dfe080107264b058b9a3
+  system-info:
+    kind: plugin
+    plugin: com.yoke.system-info
+    exec: components/plugins/system-info
+    digest: sha256:2227724d0b009d7a34cff3a5c26c55571df7eb84b8d7e7312023770d190a1265
+  hw-monitor:
+    kind: plugin
+    plugin: com.yoke.hw-monitor
+    exec: components/plugins/hw-monitor
+    digest: sha256:9adc5dd7221ff3f8d269ca9c1028d4062a84f572e773eec49573fba165f161bc
+  sensors:
+    kind: plugin
+    plugin: com.yoke.sensors
+    exec: components/plugins/sensors
+    digest: sha256:1ce77dfc91a1c6a7719040dc2f014f7571e862e228670902134f910df6177efb
+  processes:
+    kind: plugin
+    plugin: com.yoke.processes
+    exec: components/plugins/processes
+    digest: sha256:7a1c9c66abe4abb0b79cb964b284394d7b9f8df2f252d6af480838abd16f9b78
+  services:
+    kind: plugin
+    plugin: com.yoke.services
+    exec: components/plugins/services
+    digest: sha256:982e92e19f998ea2104988f001b1978e100ee847509c5916eb95c426e478defb
+  logs:
+    kind: plugin
+    plugin: com.yoke.logs
+    exec: components/plugins/logs
+    digest: sha256:8877d2a28599c7187396222a74f39af69e961f6197e1937e95180483fd525431
+  storage:
+    kind: plugin
+    plugin: com.yoke.storage
+    exec: components/plugins/storage
+    digest: sha256:cb72c1b1df1244f4fbe27380070ee0ba1bd9a39f4ad1f0e2b62e046e649c418a
+  network:
+    kind: plugin
+    plugin: com.yoke.network
+    exec: components/plugins/network
+    digest: sha256:cab7ec84baa6c70e1103eebf284bd77ac1c92eb65919ed9c591a6698cab8c825
+  accounts:
+    kind: plugin
+    plugin: com.yoke.accounts
+    exec: components/plugins/accounts
+    digest: sha256:dd6858ab9098fdb90eca63ba9db1ef8d5c974ee7c908d935d42c2799311c1a69

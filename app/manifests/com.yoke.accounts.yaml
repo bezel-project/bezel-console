@@ -1,0 +1,114 @@
+manifest: 1
+id: com.yoke.accounts
+protocol: 1
+streams:
+  - id: accounts.users
+    tolerates_loss: true
+  - id: accounts.groups
+    tolerates_loss: true
+commands:
+  - id: accounts.user.create
+  - id: accounts.user.delete
+  - id: accounts.user.full-name.set
+  - id: accounts.user.shell.set
+  - id: accounts.user.administrator.set
+  - id: accounts.user.locked.set
+  - id: accounts.user.password.set
+  - id: accounts.group.create
+  - id: accounts.group.delete
+  - id: accounts.group.member.set
+  - id: accounts.user.ssh-key.add
+  - id: accounts.user.ssh-key.remove
+queries:
+  - id: accounts.users
+  - id: accounts.groups
+  - id: accounts.shells
+  - id: accounts.permissions
+  - id: accounts.plan
+  - id: accounts.user.ssh-keys
+occurrences:
+  - id: accounts.user.added
+  - id: accounts.user.removed
+  - id: accounts.user.changed
+  - id: accounts.group.added
+  - id: accounts.group.removed
+  - id: accounts.group.changed
+capabilities:
+  - name: query.accounts.users.answer
+    governs:
+      query: accounts.users
+  - name: query.accounts.groups.answer
+    governs:
+      query: accounts.groups
+  - name: query.accounts.shells.answer
+    governs:
+      query: accounts.shells
+  - name: query.accounts.permissions.answer
+    governs:
+      query: accounts.permissions
+  - name: query.accounts.plan.answer
+    governs:
+      query: accounts.plan
+  - name: query.accounts.user.ssh-keys.answer
+    governs:
+      query: accounts.user.ssh-keys
+  - name: command.accounts.user.create.accept
+    governs:
+      command: accounts.user.create
+  - name: command.accounts.user.delete.accept
+    governs:
+      command: accounts.user.delete
+  - name: command.accounts.user.full-name.set.accept
+    governs:
+      command: accounts.user.full-name.set
+  - name: command.accounts.user.shell.set.accept
+    governs:
+      command: accounts.user.shell.set
+  - name: command.accounts.user.administrator.set.accept
+    governs:
+      command: accounts.user.administrator.set
+  - name: command.accounts.user.locked.set.accept
+    governs:
+      command: accounts.user.locked.set
+  - name: command.accounts.user.password.set.accept
+    governs:
+      command: accounts.user.password.set
+  - name: command.accounts.group.create.accept
+    governs:
+      command: accounts.group.create
+  - name: command.accounts.group.delete.accept
+    governs:
+      command: accounts.group.delete
+  - name: command.accounts.group.member.set.accept
+    governs:
+      command: accounts.group.member.set
+  - name: command.accounts.user.ssh-key.add.accept
+    governs:
+      command: accounts.user.ssh-key.add
+  - name: command.accounts.user.ssh-key.remove.accept
+    governs:
+      command: accounts.user.ssh-key.remove
+  - name: stream.accounts.users.publish
+    governs:
+      stream: accounts.users
+  - name: stream.accounts.groups.publish
+    governs:
+      stream: accounts.groups
+  - name: event.accounts.user.added.report
+    governs:
+      occurrence: accounts.user.added
+  - name: event.accounts.user.removed.report
+    governs:
+      occurrence: accounts.user.removed
+  - name: event.accounts.user.changed.report
+    governs:
+      occurrence: accounts.user.changed
+  - name: event.accounts.group.added.report
+    governs:
+      occurrence: accounts.group.added
+  - name: event.accounts.group.removed.report
+    governs:
+      occurrence: accounts.group.removed
+  - name: event.accounts.group.changed.report
+    governs:
+      occurrence: accounts.group.changed
