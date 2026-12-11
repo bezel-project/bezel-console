@@ -48,7 +48,7 @@ Needs Yoke 0.17 or later (`yoke`, `yoke-compose`, `yoke-auth`), a Rust toolchain
 ```sh
 scripts/plugins.sh    # build the Plugins missing from app/components/, from their recorded tags
 scripts/front.sh      # build the front and the site into app/components/
-scripts/package.sh    # the application form: out/dev.bezel-project.bezel-<version>.yoke
+scripts/package.sh    # the application form: out/dev.bezel-project.console-<version>.yoke
 scripts/service.sh    # the service form: out/service/, the files a device installs under /
 ```
 

@@ -2,7 +2,7 @@
 # The service form: the same application, laid out as a device's files, under out/service/. An image's recipe
 # or a distribution's package installs that tree as it is:
 #
-#   etc/yoke/deployments/bezel.yaml          the composition document, written with the composer's verbs
+#   etc/yoke/deployments/bezel-console.yaml  the composition document, written with the composer's verbs
 #   etc/yoke/deployment.yaml                 the link saying it is the composition in force
 #   etc/yoke/plugins.d/<plugin>/manifest.yaml
 #   usr/lib/yoke/plugins/<plugin>            each Plugin's executable, found by the Core from its identity
@@ -29,7 +29,7 @@ fi
 
 rm -rf "$tree"
 mkdir -p "$tree/etc/yoke/deployments" "$tree/usr/lib/yoke/plugins"
-composition="$tree/etc/yoke/deployments/bezel.yaml"
+composition="$tree/etc/yoke/deployments/bezel-console.yaml"
 : > "$composition"
 
 while read -r id unit; do
@@ -39,5 +39,5 @@ while read -r id unit; do
     --file "$composition" --manifests "$tree/etc/yoke/plugins.d" > /dev/null
 done < <(awk '$1 == "-" && $2 == "id:" {id=$3} $1 == "unit:" {print id, $2}' "$app/plugins.yaml")
 
-ln -s deployments/bezel.yaml "$tree/etc/yoke/deployment.yaml"
+ln -s deployments/bezel-console.yaml "$tree/etc/yoke/deployment.yaml"
 echo "wrote $tree (the Plugins only: the front and the channel web are not carried yet)"

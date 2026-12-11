@@ -1,5 +1,5 @@
 model: 1
-id: dev.bezel-project.bezel
+id: dev.bezel-project.console
 version: 0.1.0
 arch: x86_64
 core: ">=0.17.0"
