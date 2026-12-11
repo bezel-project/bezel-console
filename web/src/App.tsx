@@ -1,5 +1,7 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { currentSession, signOut, type Session } from "./api";
+import { Device } from "./yoke/device";
+import { DeviceContext } from "./yoke/react";
 import { Login } from "./Login";
 import { Home } from "./Home";
 
@@ -7,6 +9,7 @@ type State = { kind: "loading" } | { kind: "out" } | { kind: "in"; session: Sess
 
 export function App() {
   const [state, setState] = useState<State>({ kind: "loading" });
+  const signedOut = useCallback(() => setState({ kind: "out" }), []);
 
   useEffect(() => {
     currentSession()
@@ -28,14 +31,35 @@ export function App() {
     case "out":
       return <Login onSignedIn={(session) => setState({ kind: "in", session })} />;
     case "in":
-      return (
-        <Home
-          session={state.session}
-          onSignOut={async () => {
-            await signOut().catch(() => {});
-            setState({ kind: "out" });
-          }}
-        />
-      );
+      return <SignedIn session={state.session} onSignedOut={signedOut} />;
   }
+}
+
+/** While a session stands: the device, attached. */
+function SignedIn({ session, onSignedOut }: { session: Session; onSignedOut: () => void }) {
+  // The device the front runs on. A gateway would give each device a base path of its own.
+  const device = useMemo(() => new Device("/v1", async () => (await currentSession()) !== null), []);
+
+  useEffect(() => {
+    device.attach();
+    const stop = device.subscribe(() => {
+      if (device.getState().link === "signed-out") onSignedOut();
+    });
+    return () => {
+      stop();
+      device.detach();
+    };
+  }, [device, onSignedOut]);
+
+  return (
+    <DeviceContext.Provider value={device}>
+      <Home
+        session={session}
+        onSignOut={async () => {
+          await signOut().catch(() => {});
+          onSignedOut();
+        }}
+      />
+    </DeviceContext.Provider>
+  );
 }

@@ -78,3 +78,7 @@ To work on the site with hot reload:
 scripts/front.sh      # once
 scripts/dev.sh        # http://127.0.0.1:9081, admin/admin through dev/pam.d
 ```
+
+An instance started by `yoke app run` has granted its Plugins nothing, so every question is withheld
+(`scope.withheld`). `scripts/dev.sh` grants them everything their Manifests declare; for an instance started
+by hand, `scripts/grant.sh <instance>` does the same.
