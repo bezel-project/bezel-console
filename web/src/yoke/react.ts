@@ -48,3 +48,15 @@ export function useAnswer<T>(unit: string, type: string): { value: T | null; err
   }, [d, unit, type, running, incarnation]);
   return { value, error };
 }
+
+/**
+ * A figure a unit both answers and streams: the answer first, then each frame of the stream. Where both
+ * carry a `sequence`, a frame older than the answer is dropped, so the figure never steps back.
+ */
+export function useLive<T extends { sequence?: number }>(unit: string, question: string, stream: string): T | null {
+  const answer = useAnswer<T>(unit, question).value;
+  const frame = useStream<T>(unit, stream);
+  if (!frame) return answer;
+  if (!answer) return frame;
+  return (frame.sequence ?? Infinity) >= (answer.sequence ?? -Infinity) ? frame : answer;
+}
