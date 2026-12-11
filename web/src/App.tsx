@@ -3,7 +3,7 @@ import { currentSession, signOut, type Session } from "./api";
 import { Device } from "./yoke/device";
 import { DeviceContext } from "./yoke/react";
 import { Login } from "./Login";
-import { Home } from "./Home";
+import { Shell } from "./shell/Shell";
 
 type State = { kind: "loading" } | { kind: "out" } | { kind: "in"; session: Session } | { kind: "broken"; why: string };
 
@@ -53,7 +53,7 @@ function SignedIn({ session, onSignedOut }: { session: Session; onSignedOut: () 
 
   return (
     <DeviceContext.Provider value={device}>
-      <Home
+      <Shell
         session={session}
         onSignOut={async () => {
           await signOut().catch(() => {});
