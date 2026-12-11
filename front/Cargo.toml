@@ -1,0 +1,31 @@
+# The front of Bezel: the managed interface unit of the application. It signs people in through the host's
+# PAM, serves the built pages, and forwards the browser projection (/v1) to the http+ws channel the Core
+# hands it, for a person signed in.
+[package]
+name         = "bezel-front"
+version      = "0.1.0"
+edition      = "2024"
+rust-version = "1.88"
+publish      = false
+
+[lib]
+name = "bezel_front"
+path = "src/lib.rs"
+
+[[bin]]
+name = "bezel-front"
+path = "src/main.rs"
+
+[dependencies]
+tokio          = { version = "1", features = ["rt-multi-thread", "macros", "net", "fs", "io-util", "signal", "process", "sync", "time"] }
+hyper          = { version = "1", features = ["server", "client", "http1"] }
+hyper-util     = { version = "0.1", features = ["tokio"] }
+http-body-util = "0.1"
+bytes          = "1"
+serde          = { version = "1", features = ["derive"] }
+serde_json     = "1"
+sha2           = "0.10"
+
+[profile.release]
+strip = true
+lto   = true

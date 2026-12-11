@@ -1,0 +1,4 @@
+# DEVELOPMENT ONLY. The PAM stack `yoke`, read in place of /etc/pam.d/yoke when the front is given
+# --auth-stacks dev/pam.d. yoke-auth runs in this directory, so ./dev-check is the one beside this file.
+auth    required pam_exec.so quiet expose_authtok /bin/sh ./dev-check
+account required pam_permit.so

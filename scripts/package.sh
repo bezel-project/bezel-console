@@ -9,6 +9,7 @@ app="$root/app"
 out="$root/out"
 
 "$root/scripts/plugins.sh" > /dev/null
+"$root/scripts/front.sh" > /dev/null
 yoke-compose check --dir "$app"
 mkdir -p "$out"
 yoke-compose build --dir "$app" --out "$out"

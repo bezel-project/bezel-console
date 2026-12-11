@@ -1,11 +1,15 @@
-# Bezel
+# Bezel Console
 
 A console to administer a Linux system from the browser, built for embedded and industrial devices: Yocto
-images, machines with no screen. Bezel is an application on [Yoke](https://yoke-project.dev): each area of the
-console (host, services, logs, storage, network, accounts) is served by one of Yoke's published Plugins, and
-Bezel adds the interface on top.
+images, machines with no screen. Bezel Console is an application on [Yoke](https://yoke-project.dev): each
+area of the console (host, services, logs, storage, network, accounts) is served by one of Yoke's published
+Plugins, and Bezel Console adds the interface on top.
 
-**Status: early.** The repository holds the Yoke project with its Plugins; the interface is not written yet.
+Bezel Console is part of [Bezel](https://bezel-project.dev), a suite of tools to manage and maintain a device;
+[Bezel Setup](https://github.com/bezel-project/bezel-setup) configures a device at first boot.
+
+**Status: early.** The repository holds the Yoke project with its Plugins, and the interface's first page:
+signing in.
 
 ## Layout
 
@@ -14,8 +18,11 @@ Bezel adds the interface on top.
 | `app/yoke.yaml` | the application's descriptor, the one description of Bezel, written with `yoke-compose` |
 | `app/plugins.yaml` | each Plugin taken: its repository, tag, commit and digest |
 | `app/manifests/` | each Plugin's Manifest, as its release ships it |
-| `app/components/` | the Plugins' executables, built from their tags; not committed |
-| `scripts/` | building the Plugins, the package and the service form |
+| `app/components/` | what is built: the Plugins' executables, the front, the site; not committed |
+| `front/` | the front, in Rust: signs people in, serves the site, forwards the browser to the channel `web` |
+| `web/` | the site, in React: static pages built with Vite |
+| `dev/` | a PAM stack for development only (admin/admin) |
+| `scripts/` | building the Plugins, the front and the site, the package and the service form |
 
 ## The Plugins
 
@@ -36,10 +43,11 @@ Taken from their releases with `yoke-compose add plugin <repository>@<tag>`, bui
 
 ## Building
 
-Needs Yoke 0.17 or later (`yoke`, `yoke-compose`) and a Rust toolchain for the Plugins.
+Needs Yoke 0.17 or later (`yoke`, `yoke-compose`, `yoke-auth`), a Rust toolchain and Node.js.
 
 ```sh
 scripts/plugins.sh    # build the Plugins missing from app/components/, from their recorded tags
+scripts/front.sh      # build the front and the site into app/components/
 scripts/package.sh    # the application form: out/dev.bezel-project.bezel-<version>.yoke
 scripts/service.sh    # the service form: out/service/, the files a device installs under /
 ```
@@ -53,4 +61,20 @@ Bezel ships in both of Yoke's forms, from the same description:
 
 Run as an application under an ordinary account, what changes the system (restarting, setting the hostname,
 adding users and keys, mounting) is limited by what that account may do; reading works. The service form is
-where Bezel administers a device.
+where Bezel administers a device. The service form does not carry the front yet: for now it holds the
+Plugins alone.
+
+## Signing in
+
+The front listens on `127.0.0.1:9080` by default; `--listen` and `--host` open it to an address and a host
+name on purpose. Signing in is the device's: the front hands the user name and the password to Yoke's
+`yoke-auth`, which asks PAM under the service name `yoke` (`/etc/pam.d/yoke`). Nothing about a person is kept
+by Bezel; a session is a random token held in memory, in a cookie the page cannot read, and ends after 12 hours
+or with the front. Anyone the host lets in may administer the device.
+
+To work on the site with hot reload:
+
+```sh
+scripts/front.sh      # once
+scripts/dev.sh        # http://127.0.0.1:9081, admin/admin through dev/pam.d
+```

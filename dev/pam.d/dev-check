@@ -1,0 +1,7 @@
+# DEVELOPMENT ONLY. Run by pam_exec: the account in PAM_USER, the password on stdin. Accepts the lines of
+# ./dev-accounts, `<account>:<sha256 of the password>`. To add one:
+#   printf '%s:%s\n' mario "$(printf %s 'secret' | sha256sum | cut -d' ' -f1)" >> dev-accounts
+PATH=/usr/bin:/bin
+case "$PAM_USER" in *:*|'') exit 1;; esac
+hash=$(tr -d '\000' | sha256sum | cut -d' ' -f1)
+grep -qxF "$PAM_USER:$hash" ./dev-accounts

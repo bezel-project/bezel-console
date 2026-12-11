@@ -10,6 +10,9 @@
 # The composition is derived from app/: app/yoke.yaml stays the one description of Bezel, and nothing here is
 # typed by hand. A unit's arguments and bindings are not carried yet; none of Bezel's units has any.
 #
+# Not carried yet either: the front (the interface unit) and its channel `web`. The service form's place
+# for an interface unit and its pages is still to be settled, so the tree this writes has no web interface.
+#
 # Usage: scripts/service.sh
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -37,4 +40,4 @@ while read -r id unit; do
 done < <(awk '$1 == "-" && $2 == "id:" {id=$3} $1 == "unit:" {print id, $2}' "$app/plugins.yaml")
 
 ln -s deployments/bezel.yaml "$tree/etc/yoke/deployment.yaml"
-echo "wrote $tree"
+echo "wrote $tree (the Plugins only: the front and the channel web are not carried yet)"

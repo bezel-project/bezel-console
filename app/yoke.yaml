@@ -54,3 +54,12 @@ units:
     plugin: com.yoke.accounts
     exec: components/plugins/accounts
     digest: sha256:dd6858ab9098fdb90eca63ba9db1ef8d5c974ee7c908d935d42c2799311c1a69
+  front:
+    kind: interface
+    exec: components/interfaces/front
+    digest: sha256:6f22caa8f92b70b0e23824c143053dd92cb0792c703d430ccfa4876c89b0d970
+channels:
+  web:
+    unit: front
+    transport: http+ws
+    clients: multiple
