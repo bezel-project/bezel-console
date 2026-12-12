@@ -20,5 +20,5 @@ export const AREAS: Area[] = [
 ];
 
 export function areaOf(path: string): Area | undefined {
-  return AREAS.find((a) => a.path === path);
+  return AREAS.find((a) => a.path === path || (a.path !== "/" && path.startsWith(`${a.path}/`)));
 }

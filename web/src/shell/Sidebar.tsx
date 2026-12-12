@@ -28,7 +28,7 @@ export function Sidebar({ session, path, onSignOut, open, onNavigate }: { sessio
       <div className="nav-group">
         <span className="eyebrow pad">System</span>
         {AREAS.map((a) => {
-          const active = a.path === path;
+          const active = a.path === path || (a.path !== "/" && path.startsWith(`${a.path}/`));
           return (
             <a key={a.id} href={a.path} className={`nav-item ${active ? "active" : ""}`} aria-current={active ? "page" : undefined} onClick={(e) => (follow(e), onNavigate())}>
               <Icon d={a.icon} />
