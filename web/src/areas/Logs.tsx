@@ -249,6 +249,14 @@ export function Logs() {
         {!entries && !error && <p className="muted pad">Reading the journal…</p>}
         {entries && entries.length === 0 && <p className="muted pad">No entry matches.</p>}
         {entries && entries.length > 0 && (
+          <>
+          <div className="log-head" aria-hidden="true">
+            <span>Time</span>
+            <span>Priority</span>
+            <span>Source</span>
+            <span>Message</span>
+            <span />
+          </div>
           <ul className="log-items">
             {entries.map((e) => {
               const key = String(e.__CURSOR ?? `${e.__REALTIME_TIMESTAMP}-${e.__SEQNUM}`);
@@ -267,21 +275,28 @@ export function Logs() {
                       {who(e)}
                     </span>
                     <span className="log-msg">{message(e.MESSAGE)}</span>
+                    <span className="chev" aria-hidden="true">
+                      <svg width="16" height="16" viewBox="0 0 24 24">
+                        <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                    </span>
                   </button>
                   {isOpen && (
                     <div className="log-detail">
+                      {u && (
                       <div className="g-actions">
-                        {u && u !== filters.unit && (
+                        {u !== filters.unit && (
                           <button type="button" className="btn btn-secondary" onClick={() => set({ unit: u })}>
                             Only {u}
                           </button>
                         )}
-                        {u && u.endsWith(".service") && (
+                        {u.endsWith(".service") && (
                           <a className="more" href={`/services/${encodeURIComponent(u)}`} onClick={followLink}>
                             {u} in Services ›
                           </a>
                         )}
                       </div>
+                      )}
                       <dl className="log-fields">
                         {Object.keys(e)
                           .filter((k) => k !== "MESSAGE")
@@ -299,6 +314,7 @@ export function Logs() {
               );
             })}
           </ul>
+          </>
         )}
         {entries && (
           <div className="log-foot">
