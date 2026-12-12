@@ -8,6 +8,7 @@ import { Services } from "../areas/Services";
 import { Logs } from "../areas/Logs";
 import { Storage } from "../areas/Storage";
 import { Network } from "../areas/Network";
+import { Accounts } from "../areas/Accounts";
 import { usePath } from "../router";
 import { Sidebar } from "./Sidebar";
 
@@ -29,7 +30,7 @@ export function Shell({ session, onSignOut }: { session: Session; onSignOut: () 
         <span />
       </button>
       <Sidebar session={session} path={path} onSignOut={onSignOut} open={menu} onNavigate={() => setMenu(false)} />
-      <main className="content" onClick={() => menu && setMenu(false)}>{!area ? <NotFound /> : area.id === "overview" ? <Overview /> : area.id === "host" ? <Host /> : area.id === "services" ? <Services /> : area.id === "logs" ? <Logs /> : area.id === "storage" ? <Storage /> : area.id === "network" ? <Network /> : <NotYet area={area} />}</main>
+      <main className="content" onClick={() => menu && setMenu(false)}>{!area ? <NotFound /> : area.id === "overview" ? <Overview /> : area.id === "host" ? <Host /> : area.id === "services" ? <Services /> : area.id === "logs" ? <Logs /> : area.id === "storage" ? <Storage /> : area.id === "network" ? <Network /> : area.id === "accounts" ? <Accounts /> : <NotYet area={area} />}</main>
     </div>
   );
 }
