@@ -18,6 +18,7 @@ interface Drive {
   can_power_off: boolean;
   rotational?: boolean;
   media_available?: boolean;
+  media?: string | null;
   failing?: boolean;
 }
 interface BlockDevice {
@@ -112,6 +113,22 @@ export function Storage() {
 
   const drives = devices?.drives ?? [];
   const onDrive = (id: string) => all.filter((d) => d.drive === id);
+  const diskOf = (drive: Drive) => all.find((d) => d.drive === drive.id && d.kind === "disk") ?? all.find((d) => d.path === drive.device);
+  // The space of what is mounted from a drive, summed: a filesystem mounted at several places counts once.
+  const mountedSpace = (id: string) => {
+    let total = 0;
+    let free = 0;
+    for (const d of onDrive(id)) {
+      const f = space.get(d.path) ?? (d.cleartext ? space.get(d.cleartext) : undefined);
+      if (f) {
+        total += f.total;
+        free += f.free;
+      }
+    }
+    return total > 0 ? { total, free } : null;
+  };
+  const [selected, setSelected] = useState<string | null>(null);
+  const shown = drives.find((d) => d.id === selected) ?? drives[0];
   const loose = all.filter((d) => !d.drive && d.kind !== "loop" && !d.backing_file && !all.some((o) => o.cleartext === d.path));
   // polkit's `-system` actions are UDisks2's for fixed drives; the others, for removable ones.
   const perms = (permissions?.permissions ?? []).filter((p) => !p.action.includes("smart") && !p.action.endsWith("-others"));
@@ -143,34 +160,50 @@ export function Storage() {
 
       <div className={`stack ${link !== "attached" ? "stale" : ""}`}>
         {!devices && <p className="muted">Reading the drives…</p>}
-        {drives.map((drive) => {
-          const disk = all.find((d) => d.drive === drive.id && d.kind === "disk") ?? all.find((d) => d.path === drive.device);
-          const h = health?.health?.find((x) => x.drive === drive.id);
-          const r = disk ? rates.get(disk.path) : undefined;
-          return (
-            <DriveCard key={drive.id} drive={drive} health={h} rate={r} readOnly={readOnly} system={disk ? holdsSystem(disk) : null}>
-              {onDrive(drive.id)
-                .filter((d) => d.kind !== "disk" || onDrive(drive.id).length === 1)
-                .map((d) => (
-                  <DeviceRow key={d.path} d={d} fs={space.get(d.path) ?? (d.cleartext ? space.get(d.cleartext) : undefined)} cleartext={d.cleartext ? byPath.get(d.cleartext) : undefined} system={holdsSystem(d)} readOnly={readOnly} />
-                ))}
-            </DriveCard>
-          );
-        })}
-        {loose.length > 0 && (
-          <section className="g drive">
-            <header className="drive-head">
-              <div>
-                <h2>Other devices</h2>
-                <p className="muted small">Volumes on no drive of their own: unlocked, logical or in an array.</p>
-              </div>
-            </header>
-            <ul className="dev-list">
-              {loose.map((d) => (
-                <DeviceRow key={d.path} d={d} fs={space.get(d.path)} system={holdsSystem(d)} readOnly={readOnly} />
-              ))}
-            </ul>
+        {drives.length > 0 && (
+          <section className="tiles disk-tiles" aria-label="Drives">
+            {drives.map((drive) => {
+              const disk = diskOf(drive);
+              return (
+                <DiskTile
+                  key={drive.id}
+                  drive={drive}
+                  disk={disk}
+                  parts={onDrive(drive.id).filter((d) => d.kind !== "disk").length}
+                  space={mountedSpace(drive.id)}
+                  health={health?.health?.find((x) => x.drive === drive.id)}
+                  rate={disk ? rates.get(disk.path) : undefined}
+                  readOnly={readOnly}
+                  system={disk ? holdsSystem(disk) : null}
+                  selected={drive.id === shown?.id}
+                  onSelect={() => setSelected(drive.id)}
+                />
+              );
+            })}
           </section>
+        )}
+        {shown && (
+          <Partitions
+            title={
+              <>
+                On <span className="mono">{diskOf(shown)?.name ?? shown.id}</span>
+              </>
+            }
+            subtitle={[shown.vendor, shown.model].filter(Boolean).join(" ") || shown.id}
+          >
+            {onDrive(shown.id)
+              .filter((d) => d.kind !== "disk" || onDrive(shown.id).length === 1)
+              .map((d) => (
+                <DeviceRow key={d.path} d={d} fs={space.get(d.path) ?? (d.cleartext ? space.get(d.cleartext) : undefined)} cleartext={d.cleartext ? byPath.get(d.cleartext) : undefined} system={holdsSystem(d)} readOnly={readOnly} />
+              ))}
+          </Partitions>
+        )}
+        {loose.length > 0 && (
+          <Partitions title="Other devices" subtitle="Volumes on no drive of their own: unlocked, logical or in an array.">
+            {loose.map((d) => (
+              <DeviceRow key={d.path} d={d} fs={space.get(d.path)} system={holdsSystem(d)} readOnly={readOnly} />
+            ))}
+          </Partitions>
         )}
       </div>
     </>
@@ -208,96 +241,108 @@ function Outcome({ result }: { result: { tone: Tone; text: string } | null }) {
   );
 }
 
-function DriveCard({ drive, health, rate, system, readOnly, children }: { drive: Drive; health?: NonNullable<Health["health"]>[number]; rate?: NonNullable<Io["devices"]>[number]; system: string | null; readOnly: boolean; children: ReactNode }) {
+/** What a drive is, as a person names it, from its bus, its medium and its kernel name. */
+type Kind = "nvme" | "ssd" | "hdd" | "usb" | "sd" | "emmc" | "optical" | "virtual" | "disk";
+function kindOf(drive: Drive, disk?: BlockDevice): Kind {
+  const bus = (drive.bus ?? "").toLowerCase();
+  const media = (drive.media ?? "").toLowerCase();
+  const name = disk?.name ?? drive.device?.replace("/dev/", "") ?? "";
+  if (media.startsWith("optical") || name.startsWith("sr")) return "optical";
+  if (bus === "nvme" || name.startsWith("nvme")) return "nvme";
+  if (name.startsWith("mmcblk")) return drive.removable || media.includes("sd") ? "sd" : "emmc";
+  if (media.startsWith("flash_sd") || media.startsWith("flash_mmc")) return "sd";
+  if (bus === "usb") return "usb";
+  if (name.startsWith("vd") || name.startsWith("xvd") || bus === "virtio") return "virtual";
+  if (drive.rotational === true) return "hdd";
+  if (drive.rotational === false) return "ssd";
+  return "disk";
+}
+
+const KIND: Record<Kind, { label: string; icon: string }> = {
+  nvme: { label: "NVMe", icon: "M2 9h20v6H2zM5 12h.01M8 11h7v2H8zM18 11h2v2h-2z" },
+  ssd: { label: "SSD", icon: "M5 3h14v18H5zM8 6h8v5H8zM9 16h6M9 18.5h3" },
+  hdd: { label: "HDD", icon: "M5 3h14v18H5zM12 7a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 11h.01M15 18l2-2" },
+  usb: { label: "USB", icon: "M8 2h8v6H8zM10 4.5h1M13 4.5h1M6 8h12v8a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4z" },
+  sd: { label: "SD", icon: "M7 2h8l4 4v16H5V4a2 2 0 0 1 2-2zM9 5v3M12 5v3M15 6v2" },
+  emmc: { label: "eMMC", icon: "M7 7h10v10H7zM10 10h4v4h-4zM9 3v4M12 3v4M15 3v4M9 17v4M12 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4" },
+  optical: { label: "Optical", icon: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z" },
+  virtual: { label: "Virtual", icon: "M4 6h16v10H4zM8 20h8M12 16v4M9 9l6 4M15 9l-6 4" },
+  disk: { label: "Disk", icon: "M3 6h18v12H3zM7 14h.01M11 14h6" },
+};
+
+function DiskTile({ drive, disk, parts, space, health, rate, system, readOnly, selected, onSelect }: { drive: Drive; disk?: BlockDevice; parts: number; space: { total: number; free: number } | null; health?: NonNullable<Health["health"]>[number]; rate?: NonNullable<Io["devices"]>[number]; system: string | null; readOnly: boolean; selected: boolean; onSelect: () => void }) {
   const cmd = useCommand();
   const [asking, setAsking] = useState(false);
   const failing = drive.failing || health?.passed === false || health?.pre_eol === "urgent";
   const name = [drive.vendor, drive.model].filter(Boolean).join(" ") || drive.id;
   const life = health?.life_time?.length ? Math.max(...health.life_time) : null;
+  const kind = kindOf(drive, disk);
+  const usedPct = space ? 100 - (space.free / space.total) * 100 : null;
 
   return (
-    <section className={`g drive ${failing ? "o" : ""}`}>
-      <header className="drive-head">
-        <span className="ic">
-          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-            <path d={drive.removable ? "M8 3h8v6H8zM6 9h12v12H6zM10 5v2M14 5v2" : "M3 6h18v12H3zM7 14h.01M11 14h6"} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    <div className={`g tile disk-tile ${failing ? "o" : ""} ${selected ? "selected" : ""}`}>
+      <button type="button" className="disk-hit" aria-pressed={selected} aria-label={`Show what is on ${name}`} onClick={onSelect} />
+      <div className="tile-head">
+        <span className={`kind kind-${kind}`} title={KIND[kind].label}>
+          <svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true">
+            <path d={KIND[kind].icon} fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
+          <span>{KIND[kind].label}</span>
         </span>
-        <div className="drive-title">
-          <h2>{name}</h2>
-          <p className="muted small">
-            {bytes(drive.size)}
-            {drive.bus ? ` · ${drive.bus.toUpperCase()}` : ""}
-            {drive.rotational === false ? " · solid state" : drive.rotational ? " · spinning" : ""}
-            {drive.serial ? ` · ${drive.serial}` : ""}
-            {drive.device ? (
-              <>
-                {" · "}
-                <span className="mono">{drive.device}</span>
-              </>
-            ) : null}
-          </p>
-        </div>
-        <div className="drive-chips">
-          {drive.removable && <Chip>Removable</Chip>}
-          {system && <Chip>System</Chip>}
-          {failing ? (
-            <Chip tone="bad">
-              <Dot tone="bad" />
-              {health?.reason || (health?.pre_eol === "urgent" ? "End of life" : "Failing")}
-            </Chip>
-          ) : health?.passed ? (
-            <Chip tone="ok">
-              <Dot tone="ok" />
-              Healthy
-            </Chip>
-          ) : null}
-        </div>
-      </header>
-
-      <dl className="drive-facts">
-        <div>
-          <dt>Reading</dt>
-          <dd>{rate ? `${bytes(rate.read_bps)}/s` : "—"}</dd>
-        </div>
-        <div>
-          <dt>Writing</dt>
-          <dd>{rate ? `${bytes(rate.write_bps)}/s` : "—"}</dd>
-        </div>
-        <div>
-          <dt>Busy</dt>
-          <dd>{rate ? percent(rate.busy_percent) : "—"}</dd>
-        </div>
-        {health?.temperature_c != null && (
-          <div>
-            <dt>Temperature</dt>
-            <dd>{health.temperature_c.toFixed(0)} °C</dd>
-          </div>
-        )}
-        {health?.power_on_hours != null && (
-          <div>
-            <dt>Powered on</dt>
-            <dd>{duration(health.power_on_hours * 3600)}</dd>
-          </div>
-        )}
-        {health?.bad_sectors ? (
-          <div>
-            <dt>Bad sectors</dt>
-            <dd>{health.bad_sectors}</dd>
-          </div>
+        {failing ? (
+          <Chip tone="bad">
+            <Dot tone="bad" />
+            {health?.reason || (health?.pre_eol === "urgent" ? "End of life" : "Failing")}
+          </Chip>
+        ) : health?.passed ? (
+          <Chip tone="ok">
+            <Dot tone="ok" />
+            Healthy
+          </Chip>
         ) : null}
-        {life !== null && (
-          <div>
-            <dt>Life used</dt>
-            <dd>{life >= 11 ? "past its rated life" : `${(life - 1) * 10}–${life * 10}%`}</dd>
+      </div>
+      <div className="disk-name">
+        <span className="tile-title">{name}</span>
+        <span className="muted small">
+          <span className="mono">{disk?.name ?? drive.device ?? drive.id}</span>
+          {drive.removable ? " · removable" : ""}
+          {system ? " · system" : ""}
+        </span>
+      </div>
+      <div className="tile-value">
+        <span className="big">{bytes(drive.size)}</span>
+        <Chip>
+          {parts} partition{parts === 1 ? "" : "s"}
+        </Chip>
+      </div>
+      {space && usedPct !== null && (
+        <div className="disk-space">
+          <div className="bar">
+            <div className={`bar-fill ${space.free / space.total < 0.15 ? "warn" : ""}`} style={{ width: `${usedPct}%` }} />
           </div>
-        )}
-      </dl>
-
-      <ul className="dev-list">{children}</ul>
-
+          <span className="muted small">
+            {percent(usedPct)} of mounted space used · {bytes(space.free)} free
+          </span>
+        </div>
+      )}
+      <div className="tile-lines">
+        <span>
+          <span className="label">I/O:</span> {rate ? `read ${bytes(rate.read_bps)}/s · write ${bytes(rate.write_bps)}/s · busy ${percent(rate.busy_percent)}` : "—"}
+        </span>
+        <span>
+          {[
+            health?.temperature_c != null ? `${health.temperature_c.toFixed(0)} °C` : null,
+            health?.power_on_hours != null ? `on for ${duration(health.power_on_hours * 3600)}` : null,
+            health?.bad_sectors ? `${health.bad_sectors} bad sectors` : null,
+            life !== null ? (life >= 11 ? "past its rated life" : `${(life - 1) * 10}–${life * 10}% of life used`) : null,
+            drive.bus ? drive.bus.toUpperCase() : null,
+          ]
+            .filter(Boolean)
+            .join(" · ") || "—"}
+        </span>
+      </div>
       {!readOnly && !system && (drive.ejectable || drive.can_power_off) && drive.device && (
-        <div className="g-actions">
+        <div className="g-actions disk-actions">
           {drive.ejectable && (
             <Button disabled={cmd.busy} onClick={() => cmd.run("storage.eject", { device: drive.device! }, "Ejected.")}>
               Eject
@@ -324,12 +369,33 @@ function DriveCard({ drive, health, rate, system, readOnly, children }: { drive:
           onClose={() => setAsking(false)}
         />
       )}
+    </div>
+  );
+}
+
+/** A list of devices, in the look of the services: a row of column names, then a card for each. */
+function Partitions({ title, subtitle, children }: { title: ReactNode; subtitle: string; children: ReactNode }) {
+  return (
+    <section className="parts">
+      <header className="parts-title">
+        <h2>{title}</h2>
+        <p className="muted small">{subtitle}</p>
+      </header>
+      <div className="part-head" aria-hidden="true">
+        <span>Partition</span>
+        <span>Mounted on</span>
+        <span>Space</span>
+        <span />
+        <span />
+      </div>
+      <ul className="part-items">{children}</ul>
     </section>
   );
 }
 
 function DeviceRow({ d, fs, cleartext, system, readOnly }: { d: BlockDevice; fs?: Filesystem; cleartext?: BlockDevice; system: string | null; readOnly: boolean }) {
   const cmd = useCommand();
+  const [open, setOpen] = useState(false);
   const [unlocking, setUnlocking] = useState(false);
   const used = fs ? 100 - fs.free_percent : null;
   const low = fs ? fs.free_percent < SPACE_LOW : false;
@@ -337,10 +403,25 @@ function DeviceRow({ d, fs, cleartext, system, readOnly }: { d: BlockDevice; fs?
   const mounted = d.mountpoints.length > 0;
   const mountable = d.usage === "filesystem" && !encrypted;
   const shownMounts = mounted ? d.mountpoints : cleartext?.mountpoints ?? [];
+  const tone = low ? "warn" : shownMounts.length > 0 || (encrypted && d.cleartext) ? "ok" : "idle";
+
+  const facts: [string, ReactNode][] = [
+    ["Device", <span className="mono">{d.path}</span>],
+    ["Size", bytes(d.size)],
+  ];
+  if (d.fstype) facts.push(["Filesystem", d.fstype]);
+  if (d.label) facts.push(["Label", d.label]);
+  if (d.uuid) facts.push(["UUID", <span className="mono">{d.uuid}</span>]);
+  if (d.partition_type) facts.push(["Partition type", <span className="mono">{d.partition_type}</span>]);
+  if (d.partition_table) facts.push(["Partition table", d.partition_table.toUpperCase()]);
+  if (fs) facts.push(["Space", `${bytes(fs.total - fs.free)} used of ${bytes(fs.total)}, ${bytes(fs.free)} free`]);
+  if (cleartext) facts.push(["Unlocked as", <span className="mono">{cleartext.path}</span>]);
+  if (d.read_only) facts.push(["Access", "Read-only"]);
+  if (system) facts.push(["Protected", `It ${system}: the console never changes it.`]);
 
   return (
-    <li className={`dev ${low ? "tone-warn" : ""}`}>
-      <div className="dev-main">
+    <li className={`part-item tone-${tone} ${open ? "open" : ""}`}>
+      <div className="part-row" role="button" tabIndex={0} aria-expanded={open} onClick={() => setOpen((o) => !o)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setOpen((o) => !o))}>
         <div className="dev-name">
           <span className="mono">{d.name}</span>
           <span className="muted small">
@@ -370,11 +451,9 @@ function DeviceRow({ d, fs, cleartext, system, readOnly }: { d: BlockDevice; fs?
             </>
           ) : null}
         </div>
-        <div className="dev-actions">
+        <div className="dev-actions" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
           {system ? (
-            <span className="muted small" title={`${d.path} ${system}: never changed here`}>
-              System
-            </span>
+            <Chip>System</Chip>
           ) : readOnly ? null : (
             <>
               {mountable && !mounted && (
@@ -400,17 +479,44 @@ function DeviceRow({ d, fs, cleartext, system, readOnly }: { d: BlockDevice; fs?
             </>
           )}
         </div>
+        <span className="chev" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24">
+            <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </span>
       </div>
-      {unlocking && (
-        <Unlock
-          busy={cmd.busy}
-          onCancel={() => setUnlocking(false)}
-          onUnlock={async (passphrase) => {
-            if (await cmd.run("storage.unlock", { device: d.path, passphrase }, "Unlocked.")) setUnlocking(false);
-          }}
-        />
+      {(unlocking || cmd.result) && (
+        <div className="part-extra">
+          {unlocking && (
+            <Unlock
+              busy={cmd.busy}
+              onCancel={() => setUnlocking(false)}
+              onUnlock={async (passphrase) => {
+                if (await cmd.run("storage.unlock", { device: d.path, passphrase }, "Unlocked.")) setUnlocking(false);
+              }}
+            />
+          )}
+          <Outcome result={cmd.result} />
+        </div>
       )}
-      <Outcome result={cmd.result} />
+      {open && (
+        <div className="svc-expand">
+          <dl className="svc-facts">
+            {facts.map(([k, v]) => (
+              <div key={k}>
+                <dt>{k}</dt>
+                <dd>{v}</dd>
+              </div>
+            ))}
+            {shownMounts.length > 1 && (
+              <div>
+                <dt>Mounted on</dt>
+                <dd className="mono">{shownMounts.join(", ")}</dd>
+              </div>
+            )}
+          </dl>
+        </div>
+      )}
     </li>
   );
 }
