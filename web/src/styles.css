@@ -434,3 +434,43 @@ input, button { font: inherit; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .more { font-size: 13px; color: #ffa45c; text-decoration: none; }
 .more:hover { color: #ffc08a; }
+
+/* ── Logs ─────────────────────────────────────────────────────────────── */
+.log-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; padding: 16px 18px; margin: 18px 0; }
+.log-filters .field { flex: 1 1 180px; font-size: 13px; color: var(--text-2); min-width: 0; }
+.log-filters .field.grow { flex: 2 1 220px; }
+.log-filters .field input, .log-filters .field select { min-height: 42px; }
+.follow { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 20px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.17); background: rgba(255, 255, 255, 0.04); color: var(--text); font-size: 14px; font-weight: 600; cursor: pointer; }
+.follow.on { border-color: transparent; background: linear-gradient(135deg, #ffa45c, #f2611b); color: #1a0b02; box-shadow: 0 0 20px rgba(255, 138, 61, 0.4); }
+.follow-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); }
+.follow.on .follow-dot { background: #1a0b02; animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.35; } }
+
+.log-list { display: flex; flex-direction: column; border-radius: 18px; overflow: hidden; background: linear-gradient(180deg, rgba(42, 45, 52, 0.72), rgba(29, 31, 37, 0.72)); border: 1px solid rgba(255, 255, 255, 0.08); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.05); }
+.log-items { list-style: none; margin: 0; padding: 6px; display: flex; flex-direction: column; gap: 2px; }
+.log-item { --tone: transparent; position: relative; border-radius: 10px; }
+.log-item::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0; background: var(--tone); box-shadow: 0 0 8px var(--tone); }
+.log-item.tone-bad { --tone: #ff5d73; background: rgba(255, 93, 115, 0.06); }
+.log-item.tone-warn { --tone: #ffc24d; background: rgba(255, 194, 77, 0.04); }
+.log-item:hover { background: rgba(255, 255, 255, 0.04); }
+.log-item.open { background: rgba(14, 15, 18, 0.55); box-shadow: inset 0 0 0 1px rgba(255, 164, 92, 0.45); }
+.log-row { display: grid; grid-template-columns: 128px 72px minmax(0, 170px) minmax(0, 1fr); gap: 14px; align-items: baseline; width: 100%; padding: 8px 12px 8px 16px; border: 0; background: transparent; color: var(--text); font-family: var(--mono); font-size: 12.5px; text-align: left; cursor: pointer; border-radius: 10px; }
+.log-row:focus-visible { outline: 2px solid var(--orange-glow); outline-offset: -2px; }
+.log-time { color: var(--text-3); white-space: nowrap; }
+.log-who { color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.log-msg { white-space: pre-wrap; overflow-wrap: anywhere; }
+.log-item:not(.open) .log-msg { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.prio { display: inline-block; padding: 1px 8px; border-radius: 999px; font-family: var(--body, inherit); font-size: 11px; color: var(--text-3); }
+.prio-bad { color: #fff; background: linear-gradient(90deg, #b0203a, #e0405a); box-shadow: 0 0 10px rgba(255, 93, 115, 0.5); }
+.prio-warn { color: #ffd27a; border: 1px solid rgba(255, 194, 77, 0.5); background: rgba(255, 194, 77, 0.12); }
+.prio-note { color: #9db8ff; }
+.log-detail { display: flex; flex-direction: column; gap: 12px; padding: 4px 16px 16px; animation: svc-open 0.18s ease-out; }
+.log-fields { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px 20px; font-size: 12px; }
+.log-fields div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.log-fields dt { color: var(--text-3); font-family: var(--mono); font-size: 10.5px; }
+.log-fields dd { margin: 0; font-family: var(--mono); overflow-wrap: anywhere; }
+.log-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 12px 18px; border-top: 1px solid var(--line); }
+@media (max-width: 760px) {
+  .log-row { grid-template-columns: 76px minmax(0, 1fr); }
+  .log-prio, .log-who { display: none; }
+}
