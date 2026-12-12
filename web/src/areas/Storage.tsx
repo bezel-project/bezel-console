@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { bytes, duration, percent } from "../format";
 import { Button, Chip, Confirm, Dot, PageHeader, type Tone } from "../ui/ui";
 import { Refusal } from "../yoke/wire";
@@ -128,6 +128,7 @@ export function Storage() {
     return total > 0 ? { total, free } : null;
   };
   const [selected, setSelected] = useState<string | null>(null);
+  const [change, setChange] = useState<Planned | null>(null);
   const shown = drives.find((d) => d.id === selected) ?? drives[0];
   const loose = all.filter((d) => !d.drive && d.kind !== "loop" && !d.backing_file && !all.some((o) => o.cleartext === d.path));
   // polkit's `-system` actions are UDisks2's for fixed drives; the others, for removable ones.
@@ -190,11 +191,25 @@ export function Storage() {
               </>
             }
             subtitle={[shown.vendor, shown.model].filter(Boolean).join(" ") || shown.id}
+            actions={(() => {
+              const disk = diskOf(shown);
+              if (readOnly || !disk || holdsSystem(disk)) return null;
+              return (
+                <>
+                  {disk.partition_table && (
+                    <Button onClick={() => setChange({ kind: "partition", device: disk.path, size: disk.size })}>New partition…</Button>
+                  )}
+                  <Button kind="danger" onClick={() => setChange({ kind: "format", device: disk.path })}>
+                    Format disk…
+                  </Button>
+                </>
+              );
+            })()}
           >
             {onDrive(shown.id)
               .filter((d) => d.kind !== "disk" || onDrive(shown.id).length === 1)
               .map((d) => (
-                <DeviceRow key={d.path} d={d} fs={space.get(d.path) ?? (d.cleartext ? space.get(d.cleartext) : undefined)} cleartext={d.cleartext ? byPath.get(d.cleartext) : undefined} system={holdsSystem(d)} readOnly={readOnly} />
+                <DeviceRow key={d.path} d={d} fs={space.get(d.path) ?? (d.cleartext ? space.get(d.cleartext) : undefined)} cleartext={d.cleartext ? byPath.get(d.cleartext) : undefined} system={holdsSystem(d)} readOnly={readOnly} onFormat={() => setChange({ kind: "format", device: d.path })} />
               ))}
           </Partitions>
         )}
@@ -206,6 +221,7 @@ export function Storage() {
           </Partitions>
         )}
       </div>
+      <PlannedChange change={change} onClose={() => setChange(null)} />
     </>
   );
 }
@@ -374,12 +390,15 @@ function DiskTile({ drive, disk, parts, space, health, rate, system, readOnly, s
 }
 
 /** A list of devices, in the look of the services: a row of column names, then a card for each. */
-function Partitions({ title, subtitle, children }: { title: ReactNode; subtitle: string; children: ReactNode }) {
+function Partitions({ title, subtitle, actions, children }: { title: ReactNode; subtitle: string; actions?: ReactNode; children: ReactNode }) {
   return (
     <section className="parts">
       <header className="parts-title">
-        <h2>{title}</h2>
-        <p className="muted small">{subtitle}</p>
+        <div>
+          <h2>{title}</h2>
+          <p className="muted small">{subtitle}</p>
+        </div>
+        {actions && <div className="g-actions">{actions}</div>}
       </header>
       <div className="part-head" aria-hidden="true">
         <span>Partition</span>
@@ -393,7 +412,7 @@ function Partitions({ title, subtitle, children }: { title: ReactNode; subtitle:
   );
 }
 
-function DeviceRow({ d, fs, cleartext, system, readOnly }: { d: BlockDevice; fs?: Filesystem; cleartext?: BlockDevice; system: string | null; readOnly: boolean }) {
+function DeviceRow({ d, fs, cleartext, system, readOnly, onFormat }: { d: BlockDevice; fs?: Filesystem; cleartext?: BlockDevice; system: string | null; readOnly: boolean; onFormat?: () => void }) {
   const cmd = useCommand();
   const [open, setOpen] = useState(false);
   const [unlocking, setUnlocking] = useState(false);
@@ -515,6 +534,14 @@ function DeviceRow({ d, fs, cleartext, system, readOnly }: { d: BlockDevice; fs?
               </div>
             )}
           </dl>
+          {onFormat && !system && !readOnly && d.kind !== "disk" && (
+            <div className="g-actions">
+              <Button kind="danger" disabled={mounted} title={mounted ? "Unmount it first" : undefined} onClick={onFormat}>
+                Format…
+              </Button>
+              {mounted && <span className="muted small">Unmount it to format it.</span>}
+            </div>
+          )}
         </div>
       )}
     </li>
@@ -545,4 +572,205 @@ function Unlock({ busy, onUnlock, onCancel }: { busy: boolean; onUnlock: (p: str
       </div>
     </form>
   );
+}
+
+// ── Destructive changes, as planned ────────────────────────────────────────
+
+type Planned = { kind: "format"; device: string } | { kind: "partition"; device: string; size: number };
+interface PlanAnswer {
+  allowed: boolean;
+  digest: string;
+  confirm: string;
+  title: string;
+  steps: string[];
+  warnings: string[];
+  blockers: string[];
+}
+
+const FORMAT_TYPES: { id: string; label: string; limit: number }[] = [
+  { id: "ext4", label: "ext4 · Linux", limit: 16 },
+  { id: "vfat", label: "FAT32 · every system", limit: 11 },
+  { id: "exfat", label: "exFAT · large files, every system", limit: 15 },
+  { id: "btrfs", label: "Btrfs", limit: 255 },
+  { id: "xfs", label: "XFS", limit: 12 },
+  { id: "f2fs", label: "F2FS · flash", limit: 512 },
+  { id: "ntfs", label: "NTFS · Windows", limit: 128 },
+];
+
+/**
+ * A format or a new partition, carried out only as planned: the form, then the Plugin's plan of it, read
+ * fresh — what it does, what it warns of, what stands in its way — then the device's node typed, and the
+ * command sent with the plan's digest. A plan that changed since is refused by the Plugin.
+ */
+function PlannedChange({ change, onClose }: { change: Planned | null; onClose: () => void }) {
+  const device = useDevice();
+  const ref = useRef<HTMLDialogElement>(null);
+  const [fstype, setFstype] = useState("ext4");
+  const [label, setLabel] = useState("");
+  const [sizeGiB, setSizeGiB] = useState("");
+  const [name, setName] = useState("");
+  const [plan, setPlan] = useState<PlanAnswer | null>(null);
+  const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ tone: Tone; text: string } | null>(null);
+  const id = useId();
+
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (change && !d.open) {
+      setPlan(null);
+      setTyped("");
+      setResult(null);
+      setLabel("");
+      setName("");
+      setSizeGiB("");
+      d.showModal();
+    } else if (!change && d.open) d.close();
+  }, [change]);
+
+  if (!change) return <dialog ref={ref} className="g dialog" onClose={onClose} />;
+
+  const limit = FORMAT_TYPES.find((f) => f.id === fstype)?.limit ?? 16;
+  const size = sizeGiB.trim() ? Math.round(parseFloat(sizeGiB) * 1024 ** 3) : 0;
+  const sizeBad = sizeGiB.trim() !== "" && (!isFinite(size) || size <= 0 || (change.kind === "partition" && size > change.size));
+  const fields: Record<string, unknown> =
+    change.kind === "format" ? { device: change.device, fstype, ...(label ? { label } : {}) } : { device: change.device, ...(size ? { size } : {}), ...(name ? { name } : {}) };
+  const action = change.kind === "format" ? "format" : "create_partition";
+  const command = change.kind === "format" ? "storage.format" : "storage.partition.create";
+
+  const review = async (e: FormEvent) => {
+    e.preventDefault();
+    if (sizeBad || label.length > limit) return;
+    setBusy(true);
+    setResult(null);
+    try {
+      setPlan(await device.query<PlanAnswer>("storage", "storage.plan", { action, ...fields }));
+    } catch (err) {
+      setResult({ tone: "bad", text: err instanceof Refusal ? `${err.message} (${err.code})` : String(err) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const carryOut = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!plan || typed !== plan.confirm) return;
+    setBusy(true);
+    try {
+      const r = await device.command("storage", command, { ...fields, plan: plan.digest, confirm: plan.confirm });
+      if (r.outcome === "failed") setResult({ tone: "bad", text: r.line || "Refused." });
+      else if (r.outcome === "accepted") setResult({ tone: "warn", text: `Still working: ${r.line}. The drive's card changes when it is done.` });
+      else {
+        setResult({ tone: "ok", text: change.kind === "format" ? "Formatted." : "Partition created." });
+        setTimeout(onClose, 900);
+      }
+    } catch (err) {
+      setResult({ tone: "bad", text: err instanceof Refusal ? `${err.message} (${err.code})` : String(err) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <dialog ref={ref} className="g dialog dialog-wide" onClose={onClose} aria-labelledby={`${id}-t`}>
+      {!plan ? (
+        <form onSubmit={review}>
+          <h2 id={`${id}-t`}>
+            {change.kind === "format" ? "Format" : "New partition on"} <span className="mono">{change.device}</span>
+          </h2>
+          {change.kind === "format" ? (
+            <>
+              <label className="field">
+                <span>Filesystem</span>
+                <select value={fstype} onChange={(e) => setFstype(e.target.value)}>
+                  {FORMAT_TYPES.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                <span>Label, optional</span>
+                <input value={label} maxLength={limit} onChange={(e) => setLabel(e.target.value)} autoComplete="off" spellCheck={false} />
+              </label>
+              <p className="muted small">At most {limit} characters for {fstype}.</p>
+            </>
+          ) : (
+            <>
+              <label className="field">
+                <span>Size in GiB, empty for all the free space</span>
+                <input inputMode="decimal" value={sizeGiB} aria-invalid={sizeBad} onChange={(e) => setSizeGiB(e.target.value)} autoComplete="off" placeholder={`up to ${bytes(change.size)}`} />
+              </label>
+              {sizeBad && <p className="field-error">A size above zero, and no larger than the disk.</p>}
+              <label className="field">
+                <span>Name, optional</span>
+                <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" spellCheck={false} />
+              </label>
+              <p className="muted small">It is placed at the first free place on the disk. Format it afterwards to put a filesystem on it.</p>
+            </>
+          )}
+          <Outcome result={result} />
+          <div className="g-actions end">
+            <Button onClick={onClose}>Cancel</Button>
+            <button type="submit" className="btn btn-primary" disabled={busy || sizeBad}>
+              {busy ? "Planning…" : "Review"}
+            </button>
+          </div>
+        </form>
+      ) : (
+        <form onSubmit={carryOut}>
+          <h2 id={`${id}-t`}>{cap(plan.title)}</h2>
+          <div className="plan">
+            {plan.steps.length > 0 && (
+              <ul className="plan-steps">
+                {plan.steps.map((s) => (
+                  <li key={s}>{s}</li>
+                ))}
+              </ul>
+            )}
+            {plan.warnings.map((w) => (
+              <p key={w} className="outcome outcome-warn">
+                <Dot tone="warn" /> {cap(w)}.
+              </p>
+            ))}
+            {plan.blockers.map((b) => (
+              <p key={b} className="outcome outcome-bad">
+                <Dot tone="bad" /> {cap(b)}.
+              </p>
+            ))}
+          </div>
+          {plan.allowed ? (
+            <>
+              <p className="dialog-body">Everything on it is lost. This cannot be undone.</p>
+              <label className="field">
+                <span>
+                  Type <span className="mono">{plan.confirm}</span> to confirm
+                </span>
+                <input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} autoFocus />
+              </label>
+            </>
+          ) : (
+            <p className="dialog-body">The Plugin will not carry this out.</p>
+          )}
+          <Outcome result={result} />
+          <div className="g-actions end">
+            <Button onClick={() => (setPlan(null), setResult(null))} disabled={busy}>
+              Back
+            </Button>
+            {plan.allowed && (
+              <button type="submit" className="btn btn-danger" disabled={busy || typed !== plan.confirm}>
+                {busy ? "Working…" : change.kind === "format" ? "Format" : "Create partition"}
+              </button>
+            )}
+          </div>
+        </form>
+      )}
+    </dialog>
+  );
+}
+
+function cap(s: string): string {
+  return s ? s[0].toUpperCase() + s.slice(1) : s;
 }
