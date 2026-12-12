@@ -3,6 +3,7 @@ import type { Session } from "../api";
 import { areaOf } from "../areas/areas";
 import { Overview } from "../areas/Overview";
 import { NotYet } from "../areas/NotYet";
+import { Host } from "../areas/Host";
 import { usePath } from "../router";
 import { Sidebar } from "./Sidebar";
 
@@ -24,7 +25,7 @@ export function Shell({ session, onSignOut }: { session: Session; onSignOut: () 
         <span />
       </button>
       <Sidebar session={session} path={path} onSignOut={onSignOut} open={menu} onNavigate={() => setMenu(false)} />
-      <main className="content" onClick={() => menu && setMenu(false)}>{!area ? <NotFound /> : area.id === "overview" ? <Overview /> : <NotYet area={area} />}</main>
+      <main className="content" onClick={() => menu && setMenu(false)}>{!area ? <NotFound /> : area.id === "overview" ? <Overview /> : area.id === "host" ? <Host /> : <NotYet area={area} />}</main>
     </div>
   );
 }
