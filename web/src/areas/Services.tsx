@@ -96,7 +96,7 @@ export function Services() {
         offset = page.next;
       }
       // A template (`name@.service`) runs only as an instance of it: there is nothing to start by its own name.
-      return all.filter((u) => !u.name.includes("@.")).sort((a, b) => a.name.localeCompare(b.name));
+      return all.filter((u) => !u.name.includes("@.")).sort((a, b) => Number(b.active_state === "failed") - Number(a.active_state === "failed") || a.name.localeCompare(b.name));
     })()
       .then((all) => live && (setRows(all), setError(null)))
       .catch((e: Error) => live && setError(e.message));
@@ -209,58 +209,63 @@ export function Services() {
         <input className="filter" aria-label="Filter units" placeholder="Filter units…" value={filter} onChange={(e) => setFilter(e.target.value)} spellCheck={false} />
       </div>
 
-      <div className={`svc-layout ${link !== "attached" ? "stale" : ""}`}>
-        <section className="g svc-table">
-          {error && (
-            <p className="outcome outcome-bad pad">
-              <Dot tone="bad" /> {error}
-            </p>
-          )}
-          {!rows && !error && <p className="muted pad">Reading the units…</p>}
-          {rows && (
-            <table className="table">
-              <colgroup>
-                <col style={{ width: "36%" }} />
-                <col style={{ width: "34%" }} />
-                <col style={{ width: "17%" }} />
-                <col style={{ width: "13%" }} />
-              </colgroup>
-              <thead>
-                <tr>
-                  <th scope="col">Unit</th>
-                  <th scope="col">Description</th>
-                  <th scope="col">State</th>
-                  <th scope="col">At boot</th>
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((r) => (
-                  <tr key={r.name} className={r.name === selected ? "sel" : ""} onClick={() => select(r.name === selected ? null : r.name)}>
-                    <th scope="row" className="mono" title={r.name}>
-                      <a href={`/services/${encodeURIComponent(r.name)}`} onClick={(e) => (e.preventDefault(), e.stopPropagation(), select(r.name === selected ? null : r.name))}>
+      <section className={`svc-list ${link !== "attached" ? "stale" : ""}`} aria-label="Units">
+        {error && (
+          <p className="outcome outcome-bad pad">
+            <Dot tone="bad" /> {error}
+          </p>
+        )}
+        {!rows && !error && <p className="muted pad">Reading the units…</p>}
+        {rows && (
+          <>
+            <div className="svc-head" aria-hidden="true">
+              <span>Unit</span>
+              <span className="desc">Description</span>
+              <span>State</span>
+              <span>At boot</span>
+              <span />
+            </div>
+            <ul className="svc-items">
+              {shown.map((r) => {
+                const open = r.name === selected;
+                return (
+                  <li key={r.name} className={`svc-item tone-${toneOf(r.active_state)} ${open ? "open" : ""}`}>
+                    <a
+                      className="svc-row"
+                      href={`/services/${encodeURIComponent(r.name)}`}
+                      aria-expanded={open}
+                      onClick={(e) => (e.preventDefault(), select(open ? null : r.name))}
+                    >
+                      <span className="mono name" title={r.name}>
                         {r.name}
-                      </a>
-                    </th>
-                    <td className="desc" title={r.description}>{r.description}</td>
-                    <td>
-                      <StateChip active={r.active_state} sub={r.sub_state} job={r.job} />
-                    </td>
-                    <td className="muted">{atBoot(r.unit_file_state)}</td>
-                  </tr>
-                ))}
-                {shown.length === 0 && (
-                  <tr>
-                    <td colSpan={4} className="muted">
-                      No unit matches.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          )}
-        </section>
-        {selected && <UnitPanel key={`${scope}/${selected}`} scope={scope} name={selected} row={rows?.find((r) => r.name === selected)} running={running} onClose={() => select(null)} onChanged={relist} />}
-      </div>
+                      </span>
+                      <span className="desc" title={r.description}>
+                        {r.description || <span className="muted">—</span>}
+                      </span>
+                      <span>
+                        <StateChip active={r.active_state} sub={r.sub_state} job={r.job} />
+                      </span>
+                      <span className="muted boot">{atBoot(r.unit_file_state)}</span>
+                      <span className="chev" aria-hidden="true">
+                        <svg width="16" height="16" viewBox="0 0 24 24">
+                          <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                      </span>
+                    </a>
+                    {open && <UnitDetail key={`${scope}/${r.name}`} scope={scope} name={r.name} row={r} running={running} onChanged={relist} />}
+                  </li>
+                );
+              })}
+            </ul>
+            {shown.length === 0 && <p className="muted pad">No unit matches.</p>}
+          </>
+        )}
+        {rows && selected && !rows.some((r) => r.name === selected) && (
+          <p className="muted pad">
+            <span className="mono">{selected}</span> is not among the units listed here.
+          </p>
+        )}
+      </section>
     </>
   );
 }
@@ -311,12 +316,16 @@ function Outcome({ result }: { result: { tone: Tone; text: string } | null }) {
   );
 }
 
-function UnitPanel({ scope, name, row, running, onClose, onChanged }: { scope: Scope; name: string; row?: UnitRow; running: boolean; onClose: () => void; onChanged: () => void }) {
+function UnitDetail({ scope, name, row, running, onChanged }: { scope: Scope; name: string; row?: UnitRow; running: boolean; onChanged: () => void }) {
   const device = useDevice();
   const [details, setDetails] = useState<Details | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [asking, setAsking] = useState<null | "stop" | "mask" | "disable">(null);
   const cmd = useCommand();
+  const here = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    here.current?.parentElement?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, []);
 
   // Read again whenever the row's state moves, and after each command.
   const stamp = `${row?.active_state}/${row?.sub_state}/${row?.unit_file_state}/${cmd.result?.text ?? ""}`;
@@ -342,8 +351,8 @@ function UnitPanel({ scope, name, row, running, onClose, onChanged }: { scope: S
   const facts: [string, ReactNode][] = [];
   if (d) {
     if (d.main_pid) facts.push(["Main PID", d.main_pid]);
-    else if (d.exec_main_status !== null && d.exec_main_status !== undefined && active !== "active") facts.push(["Exit status", d.exec_main_status]);
-    if (d.result && d.result !== "success") facts.push(["Result", d.result]);
+    else if (d.exec_main_status !== null && d.exec_main_status !== undefined && active !== "active" && active !== "failed") facts.push(["Exit status", d.exec_main_status]);
+    if (d.result && d.result !== "success" && active !== "failed") facts.push(["Result", d.result]);
     if (d.n_restarts) facts.push(["Restarts", `${d.n_restarts}${d.restart && d.restart !== "no" ? ` · policy ${d.restart}` : ""}`]);
     if (d.memory_current) facts.push(["Memory", bytes(d.memory_current)]);
     if (d.cpu_usage_nsec) facts.push(["CPU time", cpuTime(d.cpu_usage_nsec)]);
@@ -363,15 +372,12 @@ function UnitPanel({ scope, name, row, running, onClose, onChanged }: { scope: S
   };
 
   return (
-    <aside className={`g ${active === "failed" ? "o" : ""} svc-panel`} aria-label="Selected unit">
-      <div className="g-head">
-        <StateChip active={active ?? "unknown"} sub={row?.sub_state ?? d?.sub_state ?? ""} job={row?.job ?? null} detail={active === "failed" && d?.exec_main_status ? `exit code ${d.exec_main_status}` : undefined} />
-        <button type="button" className="close" aria-label="Close" onClick={onClose}>
-          ×
-        </button>
-      </div>
-      <strong className="mono svc-name">{name}</strong>
-      {(row?.description || d?.description) && <p className="muted small">{row?.description || d?.description}</p>}
+    <div className="svc-expand" ref={here}>
+      {active === "failed" && d?.exec_main_status ? (
+        <p className="outcome outcome-bad">
+          <Dot tone="bad" /> Failed{d.result && d.result !== "success" ? ` (${d.result})` : ""}, exit code {d.exec_main_status}.
+        </p>
+      ) : null}
       {error && (
         <p className="outcome outcome-bad">
           <Dot tone="bad" /> {error}
@@ -453,8 +459,12 @@ function UnitPanel({ scope, name, row, running, onClose, onChanged }: { scope: S
         }}
         onClose={() => setAsking(null)}
       />
-    </aside>
+    </div>
   );
+}
+
+function toneOf(active: string): Tone {
+  return active === "active" ? "ok" : active === "failed" ? "bad" : active === "inactive" ? "idle" : "warn";
 }
 
 function StateChip({ active, sub, job, detail }: { active: string; sub: string; job: string | null; detail?: string }) {
